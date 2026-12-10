@@ -1,0 +1,166 @@
+---
+// Rendered per request (and cached for a few minutes) from the plugin catalog
+// the app installs from; see src/lib/plugin-catalog.ts.
+import Base from '../layouts/Base.astro';
+import { getCatalog } from '../lib/plugin-catalog';
+import { INSTALL_GUIDE_URL, REPO_URL } from '../consts';
+
+export const prerender = false;
+
+const catalog = await getCatalog();
+Astro.response.headers.set('cache-control', 'public, max-age=300');
+
+// Plugins the desktop app and the default Docker image already include; the
+// catalog carries their updates.
+const BUNDLED = new Set(['curvefit', 'tm1', 'powerbi']);
+const connectors = catalog?.plugins.filter((p) => p.category === 'connector') ?? [];
+const others = catalog?.plugins.filter((p) => p.category !== 'connector') ?? [];
+const updated = catalog?.updated
+	? new Date(catalog.updated).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+	: null;
+const groups = [
+	{ id: 'connectors', title: 'Connectors', intro: 'Databases and storage beyond the ones built in. Each adds a connection type, with its driver.', items: connectors },
+	{ id: 'other', title: 'Other plugins', intro: 'Engines and integrations.', items: others },
+].filter((g) => g.items.length);
+---
+
+<Base
+	title="Plugins — Sidewinder Flow Studio"
+	description="Connectors and plugins for Sidewinder Flow Studio: ClickHouse, Oracle, Trino, Snowflake, BigQuery, Redshift, Databricks, Druid, OneLake and more. Free, signed, installed from the app."
+>
+	<section class="section intro">
+		<div class="wrap">
+			<span class="eyebrow">Plugin catalog</span>
+			<h1>Plugins</h1>
+			<p class="lede">
+				PostgreSQL, MySQL and MariaDB, StarRocks, Doris, SQL Server and SQLite are built in. Every other database is
+				a free connector plugin, installed from the app in a few seconds, the same on the desktop app and Docker.
+			</p>
+			<p class="muted">
+				Plugins are signed by Sidewinder Labs, and the app checks the signature before installing one.
+				{updated && <> Catalog updated {updated}.</>}
+			</p>
+		</div>
+	</section>
+
+	{catalog ? (
+		groups.map((g) => (
+			<section class="section group" id={g.id}>
+				<div class="wrap">
+					<h2>{g.title}</h2>
+					<p class="muted">{g.intro}</p>
+					<div class="grid grid--3 plugins">
+						{g.items.map((p) => (
+							<article class="card plugin">
+								<header>
+									<h3>{p.title}</h3>
+									{p.enterprise ? <span class="tag tag--ent">Enterprise</span> : <span class="tag">Free</span>}
+								</header>
+								{p.detail && <p>{p.detail}</p>}
+								<dl>
+									<dt>Version</dt><dd>{p.version}</dd>
+									{p.works && <><dt>Works with</dt><dd>{p.works}</dd></>}
+									<dt>Runs on</dt><dd>{p.platforms.join(', ') || '—'}</dd>
+								</dl>
+								{BUNDLED.has(p.id) ? (
+									<p class="how muted">Included in the desktop app and the Docker image.</p>
+								) : (
+									<p class="how muted">Docker: <code>SFS_INSTALL_PACKS={p.id}</code></p>
+								)}
+							</article>
+						))}
+					</div>
+				</div>
+			</section>
+		))
+	) : (
+		<section class="section">
+			<div class="wrap">
+				<p class="muted">The catalog can't be read right now. In the app, <strong>Plugins → Find more connectors</strong> always lists what you can install.</p>
+			</div>
+		</section>
+	)}
+
+	<section class="section section--soft">
+		<div class="wrap two-col">
+			<div>
+				<h2>Installing a plugin</h2>
+			</div>
+			<div class="compare">
+				<p>
+					<strong>In the app</strong>, open <strong>Plugins</strong> (or choose <strong>Find more connectors</strong>
+					when you add a connection) and click Install. Connections you already have install their connector on
+					their own.
+				</p>
+				<p>
+					<strong>Docker</strong>: list plugins in <code>SFS_INSTALL_PACKS</code> to install them when the container
+					starts, or build them into the image with <code>SFS_PLUGINS</code>. See the
+					<a href={INSTALL_GUIDE_URL}>installation guide</a>.
+				</p>
+				<p>
+					<strong>Offline</strong>: a plugin installs from its file too (<strong>Plugins → From file</strong>).
+				</p>
+				<p class="muted">
+					Writing your own? Plugins are ordinary Python packages:
+					<a href={`${REPO_URL}/blob/main/docs/PLUGINS.md`}>the plugin guide</a>.
+				</p>
+			</div>
+		</div>
+	</section>
+</Base>
+
+<style>
+	.intro {
+		padding-bottom: 8px;
+	}
+	.group {
+		padding-top: 24px;
+	}
+	.plugins {
+		margin-top: 16px;
+		align-items: stretch;
+	}
+	.plugin {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+	.plugin header {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 12px;
+	}
+	.plugin h3 {
+		margin: 0;
+	}
+	.tag {
+		font-size: 0.75rem;
+		font-weight: 600;
+		padding: 2px 8px;
+		border-radius: 999px;
+		background: color-mix(in srgb, var(--sand) 25%, transparent);
+		color: var(--accent-text);
+		white-space: nowrap;
+	}
+	.tag--ent {
+		color: var(--text-muted);
+	}
+	dl {
+		display: grid;
+		grid-template-columns: auto 1fr;
+		gap: 2px 12px;
+		margin: 0;
+		font-size: 0.9rem;
+	}
+	dt {
+		color: var(--text-muted);
+	}
+	dd {
+		margin: 0;
+	}
+	.how {
+		margin-top: auto;
+		font-size: 0.85rem;
+	}
+</style>
